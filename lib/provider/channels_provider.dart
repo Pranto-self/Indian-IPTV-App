@@ -8,6 +8,14 @@ class ChannelsProvider with ChangeNotifier {
   static const streamsCatalogUrl =
       'https://raw.githubusercontent.com/kananinirav/Indian-IPTV-App/refs/heads/master/data/streams.csv';
 
+  // Add exact or partial channel names you want pinned at the top (case-insensitive)
+  final List<String> pinnedChannelNames = [
+    'Star Jalsha HD',
+    'Zee Bangla HD',
+    'Colors',
+    'Sony Aath',
+  ];
+
   List<Channel> channels = [];
   List<Channel> filteredChannels = [];
 
@@ -76,11 +84,28 @@ class ChannelsProvider with ChangeNotifier {
         }
       }
 
+      _sortPinnedChannelsFirst();
       filteredChannels = List.from(channels);
+      notifyListeners();
       return channels;
     } else {
       throw Exception('Failed to load M3U file');
     }
+  }
+
+  int _pinPriority(String channelName) {
+    final lowerName = channelName.toLowerCase().trim();
+    for (int i = 0; i < pinnedChannelNames.length; i++) {
+      final target = pinnedChannelNames[i].toLowerCase().trim();
+      if (target.isNotEmpty && lowerName.contains(target)) {
+        return i; // Lower number = higher at the top, respecting list order
+      }
+    }
+    return pinnedChannelNames.length;
+  }
+
+  void _sortPinnedChannelsFirst() {
+    channels.sort((a, b) => _pinPriority(a.name).compareTo(_pinPriority(b.name)));
   }
 
   String getDefaultLogoUrl() {
@@ -111,10 +136,16 @@ class ChannelsProvider with ChangeNotifier {
   }
 
   List<Channel> filterChannels(String query) {
-    filteredChannels = channels
-        .where((channel) =>
-            channel.name.toLowerCase().contains(query.toLowerCase()))
-        .toList();
+    final baseList = query.trim().isEmpty
+        ? List<Channel>.from(channels)
+        : channels
+            .where((channel) =>
+                channel.name.toLowerCase().contains(query.toLowerCase()))
+            .toList();
+
+    baseList.sort((a, b) => _pinPriority(a.name).compareTo(_pinPriority(b.name)));
+    filteredChannels = baseList;
+    notifyListeners();
     return filteredChannels;
   }
 }
