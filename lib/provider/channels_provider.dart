@@ -45,31 +45,37 @@ class ChannelsProvider with ChangeNotifier {
 
     final response = await http.get(Uri.parse(sourceUrl));
     if (response.statusCode == 200) {
-      String fileText = response.body;
-      List<String> lines = fileText.split('\n');
+      final lines = response.body.split(RegExp(r'\r?\n'));
 
       String? name;
       String logoUrl = getDefaultLogoUrl();
-      String? streamUrl;
 
-      for (String line in lines) {
-        if (line.startsWith('#EXTINF:')) {
+      for (final rawLine in lines) {
+        final line = rawLine.trim();
+        if (line.isEmpty) continue;
+
+        if (line.toLowerCase().startsWith('#extinf:')) {
           name = extractChannelName(line);
           logoUrl = extractLogoUrl(line) ?? getDefaultLogoUrl();
-        } else if (line.isNotEmpty && !line.startsWith('#')) {
-          streamUrl = line.trim();
-          if (name != null) {
-            channels.add(Channel(
-              name: name,
+        } else if (!line.startsWith('#')) {
+          final streamUrl = line;
+          final finalName = (name != null && name.isNotEmpty)
+              ? name
+              : 'Channel ${channels.length + 1}';
+
+          channels.add(
+            Channel(
+              name: finalName,
               logoUrl: logoUrl,
               streamUrl: streamUrl,
-            ));
-          }
+            ),
+          );
+
           name = null;
           logoUrl = getDefaultLogoUrl();
-          streamUrl = null;
         }
       }
+
       filteredChannels = List.from(channels);
       return channels;
     } else {
@@ -82,22 +88,26 @@ class ChannelsProvider with ChangeNotifier {
   }
 
   String? extractChannelName(String line) {
-    List<String> parts = line.split(',');
-    return parts.last.trim();
+    final commaIndex = line.lastIndexOf(',');
+    if (commaIndex == -1 || commaIndex == line.length - 1) {
+      return null;
+    }
+    return line.substring(commaIndex + 1).trim();
   }
 
   String? extractLogoUrl(String line) {
-    List<String> parts = line.split('"');
-    if (parts.length > 1 && isValidUrl(parts[1])) {
-      return parts[1];
-    } else if (parts.length > 5 && isValidUrl(parts[5])) {
-      return parts[5];
+    final match = RegExp(r'''tvg-logo=["']([^"']+)["']''', caseSensitive: false)
+        .firstMatch(line);
+    final candidate = match?.group(1)?.trim();
+    if (candidate != null && isValidUrl(candidate)) {
+      return candidate;
     }
     return null;
   }
 
   bool isValidUrl(String url) {
-    return url.startsWith('https') || url.startsWith('http');
+    final lower = url.toLowerCase();
+    return lower.startsWith('https://') || lower.startsWith('http://');
   }
 
   List<Channel> filterChannels(String query) {
