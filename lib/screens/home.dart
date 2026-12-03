@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '/screens/player.dart';
 import '../model/channel.dart';
 import '../model/stream_source.dart';
 import '../provider/channels_provider.dart';
+import 'player.dart';
 
 class Home extends StatefulWidget {
   const Home({Key? key}) : super(key: key);
@@ -98,6 +98,36 @@ class _HomeState extends State<Home> {
     });
   }
 
+  Widget _buildChannelLogo(String logoUrl) {
+    final trimmed = logoUrl.trim();
+    final isNetwork = trimmed.toLowerCase().startsWith('http://') ||
+        trimmed.toLowerCase().startsWith('https://');
+
+    if (!isNetwork) {
+      return Image.asset(
+        'assets/images/tv-icon.png',
+        width: 50,
+        height: 50,
+        fit: BoxFit.contain,
+      );
+    }
+
+    return Image.network(
+      trimmed,
+      width: 50,
+      height: 50,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) {
+        return Image.asset(
+          'assets/images/tv-icon.png',
+          width: 50,
+          height: 50,
+          fit: BoxFit.contain,
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();
@@ -185,20 +215,7 @@ class _HomeState extends State<Home> {
                   itemCount: filteredChannels.length,
                   itemBuilder: (context, index) {
                     return ListTile(
-                      leading: Image.network(
-                        filteredChannels[index].logoUrl,
-                        width: 50,
-                        height: 50,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Image.asset(
-                            'assets/images/tv-icon.png',
-                            width: 50,
-                            height: 50,
-                            fit: BoxFit.contain,
-                          );
-                        },
-                      ),
+                      leading: _buildChannelLogo(filteredChannels[index].logoUrl),
                       title: Text(filteredChannels[index].name),
                       onTap: () {
                         Navigator.push(
